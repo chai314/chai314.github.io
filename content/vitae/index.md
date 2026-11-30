@@ -10,6 +10,9 @@ showDate: false
 {{< cv title="B.Tech in Mathematics and Computing" org="Indian Institute of Technology Guwahati" when="2022 – 2026" kind="math" >}}
 Final CPI **9.26 / 10**, with 313 credits earned over eight semesters.
 
+<!-- AIWROTE -->
+**Department Rank 3** at graduation, with a perfect SPI of 10.0 in the final semester.
+
 - **Department Rank 1** after the first year, with a CPI of 9.56. That rank came with an offer to change branch to Computer Science and Engineering, which I declined.
 - **Institute Merit Scholarship**, 2023, for academic performance.
 - Nominated by the Head of the Department of Mathematics for the **Dr Shankar Dayal Sharma Gold Medal**, 2026, the institute's award for all-round excellence in academics and co-curriculars.
@@ -33,8 +36,8 @@ Final CPI **9.26 / 10**, with 313 credits earned over eight semesters.
 
 <!-- AIWROTE -->
 {{< cv title="Entrance examinations" when="2022" kind="math" >}}
-- **JEE Main:** All India Rank **86** among more than 1.1 million candidates, with a 100 percentile score in Physics.
-- **JEE Advanced:** All India Rank **1057** among roughly a quarter of a million candidates.
+- **JEE Main:** All India Rank **86** among more than 1,000,000 candidates, with a 100 percentile score in Physics.
+- **JEE Advanced:** All India Rank **1057** among more than 160,000 candidates.
 - **BITSAT:** 384 / 390, enough for Computer Science at BITS Pilani.
 {{< /cv >}}
 
@@ -53,9 +56,9 @@ Code: [Latticeknots](https://github.com/srinjoysom11/Latticeknots)
 
 <!-- AIWROTE -->
 {{< cv title="Visiting Students' Research Programme" org="School of Mathematics, Tata Institute of Fundamental Research" when="May – Jun 2024" kind="math" >}}
-One of **19 students** selected nationally for the mathematics programme, which ran from 20 May to 21 June 2024. A reading project on the **uniformisation theorem**: every simply connected Riemann surface is conformally the disc, the plane or the sphere.
+One of **19 students** selected from the IITs, ISI, IISc and CMI for the mathematics programme, which ran from 20 May to 21 June 2024 under the coordinators S. Goswami and B. Modami. A reading project on the **uniformisation theorem**: every simply connected Riemann surface is conformally the disc, the plane or the sphere.
 
-The route was through potential theory. Perron's method for subharmonic functions, then Green's functions and bipolar Green's functions on a Riemann surface, and from those the three-way classification. I presented the proof at the end of the programme. [More on the research page.](/research/#the-uniformisation-theorem)
+The route was through potential theory. Perron's method for subharmonic functions, then Green's functions and bipolar Green's functions on a Riemann surface, and from those the three-way classification. I presented the proof in the programme's closing talk, together with Bhavesh Pandya of ISI Bangalore. [More on the research page.](/research/#the-uniformisation-theorem)
 {{< /cv >}}
 
 <!-- AIWROTE -->
@@ -69,24 +72,21 @@ Attended as a participant, 7 to 9 December 2023, and was encouraged to present a
 ## Experience
 
 <!-- AIWROTE -->
+{{< cv title="Associate Member of Technical Staff, Data Cloud Private Connect" org="Salesforce, Inc." where="Bangalore" when="Jun 2026 – Present" kind="code" >}}
+Infrastructure as code in **Terraform**, **Java** services, DevOps and full-stack development for Private Connect.
+{{< /cv >}}
+
+<!-- AIWROTE -->
 {{< cv title="Software Engineering Intern, Data Cloud" org="Salesforce, Inc." where="Bangalore" when="May – Jul 2025" kind="code" >}}
 Received a **Pre-Placement Offer** at the end of the internship.
 
-- Built backend services in **Java** (Spring) and **Apex**, with supporting **Python**, that let users query Data Cloud through a multimodal LLM interface. The services translate a natural-language request into **SQL**.
+- Built the **AI_CLASSIFY** and **AI_SENTIMENT** functions of Data Cloud SQL (now Data 360) in **Java** (Spring), connecting the query service to Salesforce's **LLM Gateway** so that SQL queries can call large language models.
 - Designed and automated tests for the REST and Connect APIs that link Data Cloud to the other Salesforce clouds, using Postman, JUnit and Mockito.
 {{< /cv >}}
 
 {{< stickers "java spring python junit postman mysql" >}}
-<!-- TODO: if you joined Salesforce full-time, add that role above this one. -->
 
 ## Projects
-
-<!-- AIWROTE -->
-{{< cv title="Heston Under the Microscope" org="Independent project, C++ and Python" when="2026, in progress" kind="math" >}}
-A reproducible numerical study of the Heston stochastic-volatility model. Euler against Andersen's quadratic-exponential scheme, variance reduction, pathwise and likelihood-ratio Greeks, Longstaff–Schwartz for American options, calibration to SPY quotes, and the cost of hedging a Heston world with a Black–Scholes delta.
-{{< /cv >}}
-
-{{< stickers "cpp python" >}}
 
 <!-- AIWROTE -->
 {{< cv title="Authentic Idiocy v2" org="Independent project" when="2026, in progress" kind="code" >}}
@@ -137,7 +137,7 @@ Code: [marco-polo](https://github.com/chai314/marco-polo)
 
 <!-- AIWROTE -->
 {{< cv title="STEMvibe Integral Cup" when="2026" kind="math" >}}
-**Rank 9** in the finals at IIT Delhi, from more than 2,000 participants across the IITs.
+**Rank 9** in the finals at IIT Delhi, from more than 2,000 participants across the IITs. An integration competition, sponsored by Optiver, QRT and Da Vinci.
 {{< /cv >}}
 
 <!-- AIWROTE -->
@@ -225,6 +225,9 @@ Coached the institute's literary contingent for the Inter-IIT Cultural Meet.
 {{< /cv >}}
 
 <!-- AIWROTE -->
+{{< snap src="img/vitae/cup-mentor-2026.jpg" alt="On stage, being handed a trophy as the Literary Society's Cup Mentor" caption="The Cup Mentor's token of appreciation, 2025–26" tilt="-3" >}}
+
+<!-- AIWROTE -->
 {{< cv title="Mentor to first-year students" org="Department of Mathematics, IIT Guwahati" when="2023 – 26" kind="life" >}}
 Academic mentor to incoming Mathematics and Computing students for three years.
 {{< /cv >}}
@@ -239,16 +242,22 @@ Academic mentor to incoming Mathematics and Computing students for three years.
 {{< /cv >}}
 
 <!-- AIWROTE -->
+{{< snap src="img/vitae/slam-silver-2025.jpg" alt="On stage in a yellow kurta, holding the silver trophy, beside the presenter" caption="Inter-IIT silver, English slam poetry, 2025" tilt="3" >}}
+
+<!-- AIWROTE -->
 {{< cv title="Fiction, wordplay and crosswords" when="2024 – 26" kind="words" >}}
-- **Inter-IIT Cultural Meet 2024:** placed in English creative writing. [The non-fictional record of that trip.](https://chai314.github.io/UnpossibleCathexis/posts/asftidolt/)
+- **Inter-IIT Cultural Meet 2024:** the second-highest score in English creative writing. [The non-fictional record of that trip.](https://chai314.github.io/UnpossibleCathexis/posts/asftidolt/)
 - **Lexilympics** at Aakhar, the Literary Society's annual festival: first prize, 2026.
 - **Emojination**, a Literary Society writing event: first prize, 2024.
 - **National Inter-College Crossword Expedition (NICE) 2024:** third in the North East zone finals, with Shrawon Dey, which qualified us for the grand finale in New Delhi. The Eastern Sentinel wrote it up.
 {{< /cv >}}
 
 <!-- AIWROTE -->
-{{< cv title="Head Creative and Content Head" org="Literary Society, IIT Guwahati" when="2024 – 26" kind="words" >}}
-Founded **SALSA**, the institute's literary anthology, in 2025, and served as its editor for the year. [The editorial is here.](https://chai314.github.io/UnpossibleCathexis/posts/nfas/)
+{{< cv title="Head Creative and Content Head" org="Literary Society, IIT Guwahati" when="2024 – 26" kind="words" >}}{{< /cv >}}
+
+<!-- AIWROTE -->
+{{< cv title="Founder and Editor, SALSA" org="The annual literary anthology of IIT Guwahati" when="Apr 2025" kind="words" >}}
+Founded the anthology in 2025 and served as its editor for the year. [The editorial is here.](https://chai314.github.io/UnpossibleCathexis/posts/nfas/)
 {{< /cv >}}
 
 <!-- AIWROTE -->
@@ -257,11 +266,11 @@ Founded **SALSA**, the institute's literary anthology, in 2025, and served as it
 ## Leadership and service
 
 <!-- AIWROTE -->
-{{< cv title="Founding member, Polygon" org="The Mathematics Society of IIT Guwahati" kind="math" >}}{{< /cv >}}
+{{< cv title="Co-founder and Core Team Member, Polygon" org="The Mathematics Society of IIT Guwahati" when="2024" kind="math" >}}{{< /cv >}}
 
 <!-- AIWROTE -->
 {{< cv title="Coordinator, Acumen" org="Quiz Club, IIT Guwahati" when="2023 – 26" kind="life" >}}
-Also represented the institute in quizzing at the Inter-IIT meet, 2024–25. Organised and hosted **Otaquiz S2**, an anime quiz, in 2024, and **REMSLEEP**, the farewell quiz, in 2026.
+Also represented the institute in quizzing at the Inter-IIT meet, 2024–25. Created, managed and anchored **Otaquiz S2**, an anime quiz, in 2024, and **REMSLEEP**, the farewell quiz, in 2026, each with more than 200 attendees.
 {{< /cv >}}
 
 <!-- AIWROTE -->
