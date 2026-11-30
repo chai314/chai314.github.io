@@ -4,9 +4,7 @@
        Click a tape (or the photo, for either one) and it peels off; the photo swings on the other.
        Click again and the photo falls away. Behind it: a note from data/eggs.yaml, picked at
        random. assets/js/site.js: initSnaps. */ -}}
-{{- if not (.Page.Store.Get "snap-eggs") }}{{ .Page.Store.Set "snap-eggs" true -}}
-<script type="application/json" id="snap-eggs">{{ hugo.Data.eggs | jsonify | safeJS }}</script>
-{{- end }}
+{{- partial "snap-eggs.html" .Page }}
 {{- with resources.Get (.Get "src") }}
 {{- $one := .Fill "320x400 Center q82" }}{{ $two := .Fill "640x800 Center q78" }}
 <figure class="snap not-prose" data-snap style="--tilt: {{ $.Get "tilt" | default "2" }}deg">

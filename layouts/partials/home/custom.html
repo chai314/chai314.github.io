@@ -13,10 +13,25 @@
         {{- else }}
         {{- with resources.Get $f.src }}
         {{- $pic := .Fill "420x480 Center q92" }}
-        <figure class="fig fig-photo">
-          <div class="fig-frame">
-            <img src="{{ $pic.RelPermalink }}" width="210" height="240" alt="{{ $f.alt }}"{{ if eq $i 0 }} fetchpriority="high"{{ end }}>
-            <span class="tape tape-a" aria-hidden="true"></span><span class="tape tape-b" aria-hidden="true"></span>
+        {{/* Taped like the vitae's photos: the tapes peel, it swings, it falls (site.js: initSnaps). */}}
+        <script type="application/json" id="snap-eggs">{{ hugo.Data.eggs | jsonify | safeJS }}</script>
+        <figure class="fig fig-photo" data-snap style="--tilt: -2.5deg">
+          <div class="snap-spot">
+            <div class="snap-egg" aria-hidden="true">
+              <span class="snap-mark mark-a"></span><span class="snap-mark mark-b"></span>
+              <p class="hand snap-note"></p>
+              <button type="button" class="chip snap-back" tabindex="-1"></button>
+            </div>
+            <div class="fig-frame snap-frame">
+              <img src="{{ $pic.RelPermalink }}" width="210" height="240" alt="{{ $f.alt }}"{{ if eq $i 0 }} fetchpriority="high"{{ end }}>
+              {{/* not a <button>, so the photo can still be dragged about as a loose piece */}}
+              {{/* AIWROTE */}}
+              <span class="snap-hit" role="button" tabindex="0" aria-label="Peel a piece of tape off this photo"></span>
+              {{/* AIWROTE */}}
+              <button type="button" class="tape tape-a" aria-label="Peel off the top piece of tape"></button>
+              {{/* AIWROTE */}}
+              <button type="button" class="tape tape-b" aria-label="Peel off the bottom piece of tape"></button>
+            </div>
           </div>
           {{ with $f.caption }}<figcaption class="hand">{{ . | safeHTML }}</figcaption>{{ end }}
         </figure>

@@ -1,0 +1,4 @@
+{{- /* The notes behind taped photos (data/eggs.yaml), once per page. Pass the page. */ -}}
+{{- if not (.Store.Get "snap-eggs") }}{{ .Store.Set "snap-eggs" true -}}
+<script type="application/json" id="snap-eggs">{{ hugo.Data.eggs | jsonify | safeJS }}</script>
+{{- end }}

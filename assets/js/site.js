@@ -1146,8 +1146,11 @@
       var frame = $(".snap-frame", fig), spot = $(".snap-spot", fig), egg = $(".snap-egg", fig), back = $(".snap-back", fig), note = $(".snap-note", fig);
       var tapes = { a: $(".tape-a", fig), b: $(".tape-b", fig) }, left = ["a", "b"], swing = null, busy = false, shift = [0, 0];
       var tilt = function () { return parseFloat(getComputedStyle(fig).getPropertyValue("--tilt")) || 0; };
-      var pivotX = function (k) { return k === "a" ? 12.8 : frame.offsetWidth - 12.8; };
-      var R0 = { a: -32, b: 32 }, lastPick = -1, falling = null;
+      // each tape is read where it actually sits (the vitae has both at the top, the home page one at
+      // the top and one at the bottom): its centre on the photo, and its own angle
+      var pivot = function (k) { var t = tapes[k]; return [t.offsetLeft + t.offsetWidth / 2, t.offsetTop + t.offsetHeight / 2]; };
+      var angleOf = function (k) { var m = new DOMMatrix(getComputedStyle(tapes[k]).transform); return Math.atan2(m.b, m.a) * 180 / Math.PI; };
+      var R0 = { a: angleOf("a"), b: angleOf("b") }, lastPick = -1, falling = null;
 
       function pickEgg() {
         if (!eggs.length) return;
@@ -1160,7 +1163,7 @@
         left = left.filter(function (x) { return x !== k; });
         t.tabIndex = -1; t.classList.add("is-off");
         if (!reduceMotion && t.animate) {
-          var s = k === "a" ? -1 : 1, r0 = R0[k];
+          var s = pivot(k)[0] < frame.offsetWidth / 2 ? -1 : 1, r0 = R0[k];   // it flies off to its own side
           // it comes away at once: no wind-up, fastest at the start
           t.animate([
             { transform: "rotate(" + r0 + "deg)", opacity: 1 },
@@ -1170,12 +1173,12 @@
         }
         pickEgg();
         fig.classList.add("is-loose");
-        var p = left[0], px = pivotX(p), w = frame.offsetWidth, h = frame.offsetHeight;
+        var q = pivot(left[0]), w = frame.offsetWidth, h = frame.offsetHeight;
         // move the turning point from the centre to the tape without the photo jumping:
         // shift = (I - R)(centre - pivot), for the angle it is at now
-        var c = Math.cos(th * Math.PI / 180), sn = Math.sin(th * Math.PI / 180), vx = w / 2 - px, vy = h / 2 - 1.6;
+        var c = Math.cos(th * Math.PI / 180), sn = Math.sin(th * Math.PI / 180), vx = w / 2 - q[0], vy = h / 2 - q[1];
         shift = [vx - (vx * c - vy * sn), vy - (vx * sn + vy * c)];
-        frame.style.transformOrigin = px + "px 1.6px";
+        frame.style.transformOrigin = q[0] + "px " + q[1] + "px";
         put(th);
         // where a card hung from one corner comes to rest, less a little for the tape's grip
         hang(th, Math.atan2(vx, vy) * 180 / Math.PI * 0.85);
@@ -1211,7 +1214,7 @@
         var r, card = document.createElement("div"), src = $("img", frame), img = document.createElement("img");
         img.src = src.currentSrc || src.src; img.alt = ""; img.decoding = "sync";
         var tape = tapes[k].cloneNode(); tape.className = "tape tape-" + k; tape.removeAttribute("aria-label"); tape.tabIndex = -1;
-        card.className = "snap-falling"; card.setAttribute("aria-hidden", "true"); card.appendChild(img); card.appendChild(tape);
+        card.className = "snap-falling" + (fig.classList.contains("snap") ? " is-snap" : ""); card.setAttribute("aria-hidden", "true"); card.appendChild(img); card.appendChild(tape);
         var t0, last, y = 0, vy = -40, side = th0 > 0 ? 1 : -1, phase = Math.random() * 6.28;
         function go() {
           // measured now, not before the wait, in case the page scrolled meanwhile; and the first
@@ -1268,12 +1271,20 @@
         else fall();
       }
       var pressed = 0;
-      [[tapes.a, "a"], [tapes.b, "b"], [$(".snap-hit", fig), null]].forEach(function (pair) {
+      var hit = $(".snap-hit", fig);
+      [[tapes.a, "a"], [tapes.b, "b"], [hit, null]].forEach(function (pair) {
         pair[0].addEventListener("pointerdown", function (ev) {
           if (ev.pointerType === "touch" || ev.button) return;   // a finger may be starting a scroll: wait for the tap
+          // a photo that can also be dragged about (home page) waits for the click, so a drag is not a peel
+          if (pair[0] === hit && fig.closest(".draggy-piece")) return;
           pressed = performance.now(); poke(pair[1]);
         });
         pair[0].addEventListener("click", function () { if (performance.now() - pressed > 600) poke(pair[1]); });
+      });
+      // the home page's photo is not a <button> (so it can still be dragged): give it the keys one has
+      hit.addEventListener("keydown", function (ev) {
+        if (hit.tagName === "BUTTON" || (ev.key !== "Enter" && ev.key !== " ")) return;
+        ev.preventDefault(); poke(null);
       });
       back.addEventListener("click", restore);
     });
