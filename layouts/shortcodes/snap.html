@@ -7,6 +7,7 @@
     <img src="{{ $one.RelPermalink }}" srcset="{{ $one.RelPermalink }} 1x, {{ $two.RelPermalink }} 2x" width="160" height="200" alt="{{ $.Get "alt" }}" loading="lazy">
     <span class="tape tape-a" aria-hidden="true"></span><span class="tape tape-b" aria-hidden="true"></span>
   </div>
-  {{ with $.Get "caption" }}<figcaption class="hand">{{ . }}</figcaption>{{ end }}
+  {{/* captions take HTML (<br>), as on the home page's figures */}}
+  {{ with $.Get "caption" }}<figcaption class="hand">{{ . | safeHTML }}</figcaption>{{ end }}
 </figure>
 {{- else }}{{ warnf "snap: no file assets/%s" (.Get "src") }}{{ end }}
