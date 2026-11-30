@@ -225,7 +225,7 @@ Coached the institute's literary contingent for the Inter-IIT Cultural Meet.
 {{< /cv >}}
 
 <!-- AIWROTE -->
-{{< snap src="img/vitae/cup-mentor-2026.jpg" alt="On stage in a yellow kurta, being handed a token of appreciation for serving as the Literary Society's Cup Mentor" caption="fig. 1.1: the author (left), Cup Mentor,<br>being thanked for it, 2025–26" tilt="-3" >}}
+{{< snap src="img/vitae/cup-mentor-2026.jpg" alt="On stage in a yellow kurta, being handed a token of appreciation for serving as the Literary Society's Cup Mentor" caption="fig. 1.1: Literary Cup Mentor, Inter-IIT" egg="Nothing back here but corkboard,<br>and two marks where the tape was." tilt="-3" >}}
 
 <!-- AIWROTE -->
 {{< cv title="Mentor to first-year students" org="Department of Mathematics, IIT Guwahati" when="2023 – 26" kind="life" >}}
@@ -242,7 +242,7 @@ Academic mentor to incoming Mathematics and Computing students for three years.
 {{< /cv >}}
 
 <!-- AIWROTE -->
-{{< snap src="img/vitae/slam-silver-2025.jpg" alt="On stage in a yellow kurta, holding the silver trophy, beside the presenter" caption="fig. 1.2: the author, with<br>Inter-IIT slam poetry silver, 2025" tilt="3" >}}
+{{< snap src="img/vitae/slam-silver-2025.jpg" alt="On stage in a yellow kurta, holding the silver trophy, beside the presenter" caption="fig. 1.2: Slam Poetry Silver, Inter-IIT" egg="Silver is just gold<br>that took the scenic route." tilt="3" >}}
 
 <!-- AIWROTE -->
 {{< cv title="Fiction, wordplay and crosswords" when="2024 – 26" kind="words" >}}

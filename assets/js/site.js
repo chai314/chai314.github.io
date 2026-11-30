@@ -1103,6 +1103,134 @@
     });
   }
 
+  /* Things in the margin (stickers, taped photos) are pulled up beside the entry above them.
+     On a wide screen that pull could lift one over the one before; this lets each come up only
+     as far as the space below its neighbour, so two never overlap. */
+  function initMargin() {
+    var items = $$(".cv-content > .stickers, .cv-content > .snap, .article-content > .stickers, .article-content > .snap");
+    if (!items.length) return;
+    var wide = window.matchMedia("(min-width: 1280px)"), GAP = 22, queued = 0;
+    function settle() {
+      queued = 0;
+      items.forEach(function (el) { el.style.marginTop = ""; });
+      if (!wide.matches) return;
+      var floor = -Infinity;
+      items.forEach(function (el) {
+        if (!el.offsetParent) return;
+        var top = el.getBoundingClientRect().top;
+        if (top < floor + GAP) el.style.marginTop = (parseFloat(getComputedStyle(el).marginTop) + floor + GAP - top) + "px";
+        floor = el.getBoundingClientRect().bottom;
+      });
+    }
+    function soon() { if (!queued) queued = requestAnimationFrame(settle); }
+    settle();
+    window.addEventListener("resize", soon);
+    window.addEventListener("load", soon);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(soon);
+    items.forEach(function (el) { $$("img", el).forEach(function (i) { if (!i.complete) i.addEventListener("load", soon); }); });
+    // a tab or a year opening above moves the entries, not the margin
+    document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest(".tab__button, summary")) setTimeout(soon, 60); });
+    $$("details").forEach(function (d) { d.addEventListener("toggle", soon); });
+  }
+
+  /* Taped photos (snap shortcode). A tape, clicked, peels off and the photo swings on the other
+     one like a pendulum with friction; clicking the photo peels a tape at random. With one tape
+     left, a click lets the photo fall: it drifts down like a sheet of card, rocking on the air,
+     and leaves the easter egg behind. "Put it back" sticks it up again. */
+  function initSnaps() {
+    $$("[data-snap]").forEach(function (fig) {
+      var frame = $(".snap-frame", fig), spot = $(".snap-spot", fig), egg = $(".snap-egg", fig), back = $(".snap-back", fig);
+      var tapes = { a: $(".tape-a", fig), b: $(".tape-b", fig) }, left = ["a", "b"], swing = null, busy = false;
+      var tilt = function () { return parseFloat(getComputedStyle(fig).getPropertyValue("--tilt")) || 0; };
+      var pivotX = function (k) { return k === "a" ? 12.8 : frame.offsetWidth - 12.8; };
+
+      function peel(k) {
+        var t = tapes[k];
+        left = left.filter(function (x) { return x !== k; });
+        t.tabIndex = -1; t.classList.add("is-off");
+        if (!reduceMotion && t.animate) {
+          var s = k === "a" ? -1 : 1, r0 = k === "a" ? -32 : 32;
+          t.animate([
+            { transform: "rotate(" + r0 + "deg)", opacity: 1 },
+            { transform: "translate(" + 4 * s + "px,-12px) rotate(" + (r0 + 22 * s) + "deg) scale(1.08)", opacity: 1, offset: 0.3 },
+            { transform: "translate(" + 34 * s + "px,46px) rotate(" + (r0 + 150 * s) + "deg) scale(0.92)", opacity: 0 }
+          ], { duration: 640, easing: "cubic-bezier(0.3, 0, 0.6, 1)", fill: "forwards" });
+        }
+        fig.classList.add("is-loose");
+        var p = left[0], px = pivotX(p), w = frame.offsetWidth, h = frame.offsetHeight;
+        frame.style.transformOrigin = px + "px 1.6px";
+        // where a card hung from one corner comes to rest, less a little for the tape's grip
+        var rest = Math.atan2(w / 2 - px, h / 2 - 1.6) * 180 / Math.PI * 0.85;
+        hang(rest);
+      }
+      function hang(rest) {
+        var th = swing ? swing.th : tilt(), om = 0, last = 0;
+        if (reduceMotion) { frame.style.transform = "rotate(" + rest + "deg)"; return; }
+        swing = { th: th };
+        cancelAnimationFrame(swing.raf);
+        (function step(now) {
+          var dt = last ? Math.min(0.033, (now - last) / 1000) : 0.016; last = now;
+          for (var i = 0, h = dt / 4; i < 4; i++) {   // a pendulum with friction, in four small steps a frame
+            var a = -38 * Math.sin((th - rest) * Math.PI / 180) * 180 / Math.PI - 2.6 * om;
+            om += a * h; th += om * h;
+          }
+          swing.th = th;
+          frame.style.transform = "rotate(" + th.toFixed(2) + "deg)";
+          if (Math.abs(om) > 0.4 || Math.abs(th - rest) > 0.08) swing.raf = requestAnimationFrame(step);
+        })(performance.now());
+      }
+      function fall() {
+        busy = true;
+        var k = left[0]; left = [];
+        tapes[k].classList.add("is-off"); tapes[k].tabIndex = -1;
+        if (swing) cancelAnimationFrame(swing.raf);
+        var th0 = swing ? swing.th : tilt();
+        fig.classList.add("is-gone");
+        egg.setAttribute("aria-hidden", "false"); back.tabIndex = 0;
+        if (reduceMotion) { frame.style.visibility = "hidden"; busy = false; return; }
+        // the photo leaves the page in a copy pinned to the window, so the page never grows under it
+        var r = spot.getBoundingClientRect(), card = document.createElement("div"), img = $("img", frame).cloneNode();
+        card.className = "snap-falling"; card.appendChild(img);
+        card.style.cssText = "left:" + r.left + "px;top:" + r.top + "px;width:" + frame.offsetWidth + "px;height:" + frame.offsetHeight + "px;transform-origin:" + frame.style.transformOrigin;
+        document.body.appendChild(card);
+        frame.style.visibility = "hidden";
+        var t0 = performance.now(), last = t0, y = 0, vy = -40, side = th0 > 0 ? 1 : -1, phase = Math.random() * 6.28;
+        (function step(now) {
+          var dt = Math.min(0.033, (now - last) / 1000), t = (now - t0) / 1000; last = now;
+          vy += (1350 - 2.6 * vy) * dt; y += vy * dt;                       // falls, held back by the air
+          var sway = Math.sin(t * 4.4 + phase), grow = Math.min(1, t * 1.6);
+          var x = side * 26 * t + 58 * sway * grow;                          // slips sideways, then rocks
+          var th = th0 * Math.exp(-3 * t) + 16 * Math.cos(t * 4.4 + phase) * grow;
+          card.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) perspective(600px) rotateX(" + (22 * sway * grow).toFixed(1) + "deg) rotate(" + th.toFixed(1) + "deg)";
+          if (r.top + y < window.innerHeight + 40 && t < 6) requestAnimationFrame(step);
+          else { card.remove(); busy = false; }
+        })(t0);
+      }
+      function restore() {
+        fig.classList.remove("is-gone", "is-loose");
+        egg.setAttribute("aria-hidden", "true"); back.tabIndex = -1;
+        left = ["a", "b"]; swing = null;
+        frame.style.visibility = ""; frame.style.transform = ""; frame.style.transformOrigin = "";
+        ["a", "b"].forEach(function (k) {
+          var t = tapes[k]; t.classList.remove("is-off"); t.tabIndex = 0;
+          t.getAnimations().forEach(function (an) { an.cancel(); });
+          if (!reduceMotion && t.animate) t.animate([{ transform: "rotate(" + (k === "a" ? -32 : 32) + "deg) scale(1.5)", opacity: 0 }, { transform: "rotate(" + (k === "a" ? -32 : 32) + "deg)", opacity: 1 }], { duration: 260, delay: k === "a" ? 220 : 320, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", fill: "backwards" });
+        });
+        if (!reduceMotion && frame.animate) frame.animate([{ transform: "translateY(-26px) rotate(calc(var(--tilt) - 7deg))", opacity: 0 }, { transform: "rotate(var(--tilt))", opacity: 1 }], { duration: 380, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+        $(".snap-hit", fig).focus({ preventScroll: true });
+      }
+      function poke(k) {
+        if (busy || fig.classList.contains("is-gone")) return;
+        if (left.length === 2) peel(k || left[(Math.random() * 2) | 0]);
+        else fall();
+      }
+      tapes.a.addEventListener("click", function () { poke(left.indexOf("a") >= 0 ? "a" : null); });
+      tapes.b.addEventListener("click", function () { poke(left.indexOf("b") >= 0 ? "b" : null); });
+      $(".snap-hit", fig).addEventListener("click", function () { poke(null); });
+      back.addEventListener("click", restore);
+    });
+  }
+
   /* The theme switch's new icon (cup or wave) draws itself in after a click; see custom.css. */
   function initThemeIcon() {
     var t = 0;
@@ -1116,7 +1244,7 @@
   }
 
   function init() {
-    initThemeIcon(); initSketch(); initKnotLab(); initPi(); initCV(); initReader(); initUnfold(); initSurfaces(); initTaps(); initInk();
+    initThemeIcon(); initSketch(); initKnotLab(); initPi(); initCV(); initReader(); initUnfold(); initSurfaces(); initTaps(); initInk(); initMargin(); initSnaps();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
