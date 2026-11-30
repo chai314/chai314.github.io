@@ -1135,47 +1135,62 @@
 
   /* Taped photos (snap shortcode). A tape, clicked, peels off and the photo swings on the other
      one like a pendulum with friction; clicking the photo peels a tape at random. With one tape
-     left, a click lets the photo fall: it drifts down like a sheet of card, rocking on the air,
-     and leaves the easter egg behind. "Put it back" sticks it up again. */
+     left, a click lets the photo fall: it drifts down like a sheet of card, rocking on the air.
+     Behind it is a note, picked at random from data/eggs.yaml, which shows round the photo as it
+     swings; once the photo has gone, a button (its label from the same list) puts it back.
+     A mouse acts on press, not release, so the tape comes away the instant it is touched. */
   function initSnaps() {
+    var eggs = [];
+    try { eggs = JSON.parse(($("#snap-eggs") || {}).textContent || "[]"); } catch (e) {}
     $$("[data-snap]").forEach(function (fig) {
-      var frame = $(".snap-frame", fig), spot = $(".snap-spot", fig), egg = $(".snap-egg", fig), back = $(".snap-back", fig);
-      var tapes = { a: $(".tape-a", fig), b: $(".tape-b", fig) }, left = ["a", "b"], swing = null, busy = false;
+      var frame = $(".snap-frame", fig), spot = $(".snap-spot", fig), egg = $(".snap-egg", fig), back = $(".snap-back", fig), note = $(".snap-note", fig);
+      var tapes = { a: $(".tape-a", fig), b: $(".tape-b", fig) }, left = ["a", "b"], swing = null, busy = false, shift = [0, 0];
       var tilt = function () { return parseFloat(getComputedStyle(fig).getPropertyValue("--tilt")) || 0; };
       var pivotX = function (k) { return k === "a" ? 12.8 : frame.offsetWidth - 12.8; };
+      var R0 = { a: -32, b: 32 }, lastPick = -1;
 
+      function pickEgg() {
+        if (!eggs.length) return;
+        var i; do { i = (Math.random() * eggs.length) | 0; } while (eggs.length > 1 && i === lastPick);
+        lastPick = i; note.innerHTML = eggs[i].text; back.textContent = eggs[i].button;
+      }
+      function put(th) { frame.style.transform = "translate(" + shift[0].toFixed(2) + "px," + shift[1].toFixed(2) + "px) rotate(" + th.toFixed(2) + "deg)"; }
       function peel(k) {
-        var t = tapes[k];
+        var t = tapes[k], th = tilt();
         left = left.filter(function (x) { return x !== k; });
         t.tabIndex = -1; t.classList.add("is-off");
         if (!reduceMotion && t.animate) {
-          var s = k === "a" ? -1 : 1, r0 = k === "a" ? -32 : 32;
+          var s = k === "a" ? -1 : 1, r0 = R0[k];
+          // it comes away at once: no wind-up, fastest at the start
           t.animate([
             { transform: "rotate(" + r0 + "deg)", opacity: 1 },
-            { transform: "translate(" + 4 * s + "px,-12px) rotate(" + (r0 + 22 * s) + "deg) scale(1.08)", opacity: 1, offset: 0.3 },
-            { transform: "translate(" + 34 * s + "px,46px) rotate(" + (r0 + 150 * s) + "deg) scale(0.92)", opacity: 0 }
-          ], { duration: 640, easing: "cubic-bezier(0.3, 0, 0.6, 1)", fill: "forwards" });
+            { transform: "translate(" + 12 * s + "px,-5px) rotate(" + (r0 + 48 * s) + "deg) scale(1.06)", opacity: 1, offset: 0.25 },
+            { transform: "translate(" + 38 * s + "px,62px) rotate(" + (r0 + 170 * s) + "deg) scale(0.9)", opacity: 0 }
+          ], { duration: 480, easing: "cubic-bezier(0.15, 0.6, 0.4, 1)", fill: "forwards" });
         }
+        pickEgg();
         fig.classList.add("is-loose");
         var p = left[0], px = pivotX(p), w = frame.offsetWidth, h = frame.offsetHeight;
+        // move the turning point from the centre to the tape without the photo jumping:
+        // shift = (I - R)(centre - pivot), for the angle it is at now
+        var c = Math.cos(th * Math.PI / 180), sn = Math.sin(th * Math.PI / 180), vx = w / 2 - px, vy = h / 2 - 1.6;
+        shift = [vx - (vx * c - vy * sn), vy - (vx * sn + vy * c)];
         frame.style.transformOrigin = px + "px 1.6px";
+        put(th);
         // where a card hung from one corner comes to rest, less a little for the tape's grip
-        var rest = Math.atan2(w / 2 - px, h / 2 - 1.6) * 180 / Math.PI * 0.85;
-        hang(rest);
+        hang(th, Math.atan2(vx, vy) * 180 / Math.PI * 0.85);
       }
-      function hang(rest) {
-        var th = swing ? swing.th : tilt(), om = 0, last = 0;
-        if (reduceMotion) { frame.style.transform = "rotate(" + rest + "deg)"; return; }
+      function hang(th, rest) {
+        if (reduceMotion) { put(rest); swing = { th: rest }; return; }
+        var om = (rest > th ? 1 : -1) * 140, last = 0;     // the tape lets go with a jolt, so it is already moving
         swing = { th: th };
-        cancelAnimationFrame(swing.raf);
         (function step(now) {
           var dt = last ? Math.min(0.033, (now - last) / 1000) : 0.016; last = now;
-          for (var i = 0, h = dt / 4; i < 4; i++) {   // a pendulum with friction, in four small steps a frame
+          for (var i = 0, hh = dt / 4; i < 4; i++) {   // a pendulum with friction, in four small steps a frame
             var a = -38 * Math.sin((th - rest) * Math.PI / 180) * 180 / Math.PI - 2.6 * om;
-            om += a * h; th += om * h;
+            om += a * hh; th += om * hh;
           }
-          swing.th = th;
-          frame.style.transform = "rotate(" + th.toFixed(2) + "deg)";
+          swing.th = th; put(th);
           if (Math.abs(om) > 0.4 || Math.abs(th - rest) > 0.08) swing.raf = requestAnimationFrame(step);
         })(performance.now());
       }
@@ -1201,7 +1216,7 @@
           var sway = Math.sin(t * 4.4 + phase), grow = Math.min(1, t * 1.6);
           var x = side * 26 * t + 58 * sway * grow;                          // slips sideways, then rocks
           var th = th0 * Math.exp(-3 * t) + 16 * Math.cos(t * 4.4 + phase) * grow;
-          card.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) perspective(600px) rotateX(" + (22 * sway * grow).toFixed(1) + "deg) rotate(" + th.toFixed(1) + "deg)";
+          card.style.transform = "translate(" + (shift[0] + x).toFixed(1) + "px," + (shift[1] + y).toFixed(1) + "px) perspective(600px) rotateX(" + (22 * sway * grow).toFixed(1) + "deg) rotate(" + th.toFixed(1) + "deg)";
           if (r.top + y < window.innerHeight + 40 && t < 6) requestAnimationFrame(step);
           else { card.remove(); busy = false; }
         })(t0);
@@ -1209,24 +1224,29 @@
       function restore() {
         fig.classList.remove("is-gone", "is-loose");
         egg.setAttribute("aria-hidden", "true"); back.tabIndex = -1;
-        left = ["a", "b"]; swing = null;
+        left = ["a", "b"]; swing = null; shift = [0, 0];
         frame.style.visibility = ""; frame.style.transform = ""; frame.style.transformOrigin = "";
         ["a", "b"].forEach(function (k) {
           var t = tapes[k]; t.classList.remove("is-off"); t.tabIndex = 0;
           t.getAnimations().forEach(function (an) { an.cancel(); });
-          if (!reduceMotion && t.animate) t.animate([{ transform: "rotate(" + (k === "a" ? -32 : 32) + "deg) scale(1.5)", opacity: 0 }, { transform: "rotate(" + (k === "a" ? -32 : 32) + "deg)", opacity: 1 }], { duration: 260, delay: k === "a" ? 220 : 320, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", fill: "backwards" });
         });
-        if (!reduceMotion && frame.animate) frame.animate([{ transform: "translateY(-26px) rotate(calc(var(--tilt) - 7deg))", opacity: 0 }, { transform: "rotate(var(--tilt))", opacity: 1 }], { duration: 380, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+        // photo and tapes come back as one piece
+        if (!reduceMotion && frame.animate) frame.animate([{ transform: "translateY(-22px) rotate(calc(var(--tilt) - 6deg)) scale(1.04)", opacity: 0 }, { transform: "rotate(var(--tilt))", opacity: 1 }], { duration: 320, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
         $(".snap-hit", fig).focus({ preventScroll: true });
       }
       function poke(k) {
         if (busy || fig.classList.contains("is-gone")) return;
-        if (left.length === 2) peel(k || left[(Math.random() * 2) | 0]);
+        if (left.length === 2) peel(k && left.indexOf(k) >= 0 ? k : left[(Math.random() * 2) | 0]);
         else fall();
       }
-      tapes.a.addEventListener("click", function () { poke(left.indexOf("a") >= 0 ? "a" : null); });
-      tapes.b.addEventListener("click", function () { poke(left.indexOf("b") >= 0 ? "b" : null); });
-      $(".snap-hit", fig).addEventListener("click", function () { poke(null); });
+      var pressed = 0;
+      [[tapes.a, "a"], [tapes.b, "b"], [$(".snap-hit", fig), null]].forEach(function (pair) {
+        pair[0].addEventListener("pointerdown", function (ev) {
+          if (ev.pointerType === "touch" || ev.button) return;   // a finger may be starting a scroll: wait for the tap
+          pressed = performance.now(); poke(pair[1]);
+        });
+        pair[0].addEventListener("click", function () { if (performance.now() - pressed > 600) poke(pair[1]); });
+      });
       back.addEventListener("click", restore);
     });
   }

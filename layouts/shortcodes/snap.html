@@ -1,17 +1,20 @@
 {{- /* A taped photo for the margin, like the stickers:
-       {{< snap src="img/vitae/x.jpg" alt="..." caption="..." egg="..." tilt="3" >}}
+       {{< snap src="img/vitae/x.jpg" alt="..." caption="..." tilt="3" >}}
        src is a file under assets/. In the margin on a wide screen, in the column on a narrow one.
        Click a tape (or the photo, for either one) and it peels off; the photo swings on the other.
-       Click again and the photo falls away, showing `egg` behind it. assets/js/site.js: initSnaps. */ -}}
+       Click again and the photo falls away. Behind it: a note from data/eggs.yaml, picked at
+       random. assets/js/site.js: initSnaps. */ -}}
+{{- if not (.Page.Store.Get "snap-eggs") }}{{ .Page.Store.Set "snap-eggs" true -}}
+<script type="application/json" id="snap-eggs">{{ hugo.Data.eggs | jsonify | safeJS }}</script>
+{{- end }}
 {{- with resources.Get (.Get "src") }}
 {{- $one := .Fill "320x400 Center q82" }}{{ $two := .Fill "640x800 Center q78" }}
 <figure class="snap not-prose" data-snap style="--tilt: {{ $.Get "tilt" | default "2" }}deg">
   <div class="snap-spot">
     <div class="snap-egg" aria-hidden="true">
       <span class="snap-mark mark-a"></span><span class="snap-mark mark-b"></span>
-      {{ with $.Get "egg" }}<p class="hand">{{ . | safeHTML }}</p>{{ end }}
-      {{/* AIWROTE */}}
-      <button type="button" class="chip snap-back" tabindex="-1">Put it back</button>
+      <p class="hand snap-note"></p>
+      <button type="button" class="chip snap-back" tabindex="-1"></button>
     </div>
     <div class="snap-frame">
       <img src="{{ $one.RelPermalink }}" srcset="{{ $one.RelPermalink }} 1x, {{ $two.RelPermalink }} 2x" width="160" height="200" alt="{{ $.Get "alt" }}" loading="lazy">
