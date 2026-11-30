@@ -1147,7 +1147,7 @@
       var tapes = { a: $(".tape-a", fig), b: $(".tape-b", fig) }, left = ["a", "b"], swing = null, busy = false, shift = [0, 0];
       var tilt = function () { return parseFloat(getComputedStyle(fig).getPropertyValue("--tilt")) || 0; };
       var pivotX = function (k) { return k === "a" ? 12.8 : frame.offsetWidth - 12.8; };
-      var R0 = { a: -32, b: 32 }, lastPick = -1;
+      var R0 = { a: -32, b: 32 }, lastPick = -1, falling = null;
 
       function pickEgg() {
         if (!eggs.length) return;
@@ -1197,32 +1197,54 @@
       function fall() {
         busy = true;
         var k = left[0]; left = [];
-        tapes[k].classList.add("is-off"); tapes[k].tabIndex = -1;
+        tapes[k].tabIndex = -1;
         if (swing) cancelAnimationFrame(swing.raf);
         var th0 = swing ? swing.th : tilt();
         fig.classList.add("is-gone");
         egg.setAttribute("aria-hidden", "false"); back.tabIndex = 0;
-        if (reduceMotion) { frame.style.visibility = "hidden"; busy = false; return; }
-        // the photo leaves the page in a copy pinned to the window, so the page never grows under it
-        var r = spot.getBoundingClientRect(), card = document.createElement("div"), img = $("img", frame).cloneNode();
-        card.className = "snap-falling"; card.appendChild(img);
-        card.style.cssText = "left:" + r.left + "px;top:" + r.top + "px;width:" + frame.offsetWidth + "px;height:" + frame.offsetHeight + "px;transform-origin:" + frame.style.transformOrigin;
-        document.body.appendChild(card);
-        frame.style.visibility = "hidden";
-        var t0 = performance.now(), last = t0, y = 0, vy = -40, side = th0 > 0 ? 1 : -1, phase = Math.random() * 6.28;
-        (function step(now) {
+        var hadFocus = frame.contains(document.activeElement);
+        var settle = function () { if (hadFocus) back.focus({ preventScroll: true }); };
+        if (reduceMotion) { frame.style.visibility = "hidden"; busy = false; settle(); return; }
+        // the photo leaves the page in a copy pinned to the window, so the page never grows under it.
+        // The copy is the same picture already on screen (currentSrc, not lazy), carries the last
+        // tape with it, and takes over only once its image is ready: no frame without a photo.
+        var r, card = document.createElement("div"), src = $("img", frame), img = document.createElement("img");
+        img.src = src.currentSrc || src.src; img.alt = ""; img.decoding = "sync";
+        var tape = tapes[k].cloneNode(); tape.className = "tape tape-" + k; tape.removeAttribute("aria-label"); tape.tabIndex = -1;
+        card.className = "snap-falling"; card.setAttribute("aria-hidden", "true"); card.appendChild(img); card.appendChild(tape);
+        var t0, last, y = 0, vy = -40, side = th0 > 0 ? 1 : -1, phase = Math.random() * 6.28;
+        function go() {
+          // measured now, not before the wait, in case the page scrolled meanwhile; and the first
+          // pose is the photo's pose right now, set before the copy is ever painted
+          r = spot.getBoundingClientRect();
+          card.style.cssText = "left:" + r.left + "px;top:" + r.top + "px;width:" + frame.offsetWidth + "px;height:" + frame.offsetHeight + "px;transform-origin:" + frame.style.transformOrigin;
+          t0 = last = performance.now(); step(t0);
+          document.body.appendChild(card);
+          frame.style.visibility = "hidden";
+          tapes[k].classList.add("is-off");
+          setTimeout(settle, 1100);
+        }
+        function step(now) {
           var dt = Math.min(0.033, (now - last) / 1000), t = (now - t0) / 1000; last = now;
           vy += (1350 - 2.6 * vy) * dt; y += vy * dt;                       // falls, held back by the air
           var sway = Math.sin(t * 4.4 + phase), grow = Math.min(1, t * 1.6);
           var x = side * 26 * t + 58 * sway * grow;                          // slips sideways, then rocks
           var th = th0 * Math.exp(-3 * t) + 16 * Math.cos(t * 4.4 + phase) * grow;
           card.style.transform = "translate(" + (shift[0] + x).toFixed(1) + "px," + (shift[1] + y).toFixed(1) + "px) perspective(600px) rotateX(" + (22 * sway * grow).toFixed(1) + "deg) rotate(" + th.toFixed(1) + "deg)";
+          if (t === 0) return;
+          if (!card.isConnected) return;                                     // put back while still falling
           if (r.top + y < window.innerHeight + 40 && t < 6) requestAnimationFrame(step);
           else { card.remove(); busy = false; }
-        })(t0);
+        }
+        falling = card;
+        // keep swinging-still until the copy can show the picture (it is cached, so this is a frame at most)
+        (img.decode ? img.decode() : Promise.resolve()).then(go, go).then(function () { requestAnimationFrame(step); });
       }
       function restore() {
-        fig.classList.remove("is-gone", "is-loose");
+        if (!fig.classList.contains("is-gone")) return;
+        if (falling) { falling.remove(); falling = null; }   // the button can beat the photo to the floor
+        busy = true;
+        fig.classList.remove("is-gone");
         egg.setAttribute("aria-hidden", "true"); back.tabIndex = -1;
         left = ["a", "b"]; swing = null; shift = [0, 0];
         frame.style.visibility = ""; frame.style.transform = ""; frame.style.transformOrigin = "";
@@ -1230,9 +1252,15 @@
           var t = tapes[k]; t.classList.remove("is-off"); t.tabIndex = 0;
           t.getAnimations().forEach(function (an) { an.cancel(); });
         });
-        // photo and tapes come back as one piece
-        if (!reduceMotion && frame.animate) frame.animate([{ transform: "translateY(-22px) rotate(calc(var(--tilt) - 6deg)) scale(1.04)", opacity: 0 }, { transform: "rotate(var(--tilt))", opacity: 1 }], { duration: 320, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
         $(".snap-hit", fig).focus({ preventScroll: true });
+        // photo and tapes come back as one piece; the note stays visible underneath until it lands
+        var done = function () { fig.classList.remove("is-loose"); busy = false; };
+        if (reduceMotion || !frame.animate) { done(); return; }
+        var a = tilt();
+        frame.animate([
+          { transform: "translateY(-22px) rotate(" + (a - 6) + "deg) scale(1.04)", opacity: 0 },
+          { transform: "rotate(" + a + "deg)", opacity: 1 }
+        ], { duration: 320, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }).finished.then(done, done);
       }
       function poke(k) {
         if (busy || fig.classList.contains("is-gone")) return;
