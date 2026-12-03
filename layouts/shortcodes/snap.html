@@ -2,8 +2,8 @@
        {{< snap src="img/vitae/x.jpg" alt="..." caption="..." tilt="3" >}}
        src is a file under assets/. In the margin on a wide screen, in the column on a narrow one.
        Click a tape (or the photo, for either one) and it peels off; the photo swings on the other.
-       Click again and the photo falls away. Behind it: a note from data/eggs.yaml, picked at
-       random. assets/js/site.js: initSnaps. */ -}}
+       Click again and the photo falls away. Behind it: a note from data/eggs.yaml, dealt from a
+       shuffled bag (all of them before any repeats). assets/js/site.js: initSnaps. */ -}}
 {{- partial "snap-eggs.html" .Page }}
 {{- with resources.Get (.Get "src") }}
 {{- $one := .Fill "320x400 Center q82" }}{{ $two := .Fill "640x800 Center q78" }}

@@ -1136,12 +1136,32 @@
   /* Taped photos (snap shortcode). A tape, clicked, peels off and the photo swings on the other
      one like a pendulum with friction; clicking the photo peels a tape at random. With one tape
      left, a click lets the photo fall: it drifts down like a sheet of card, rocking on the air.
-     Behind it is a note, picked at random from data/eggs.yaml, which shows round the photo as it
+     Behind it is a note, the next from a shuffled bag of data/eggs.yaml, which shows round the photo as it
      swings; once the photo has gone, a button (its label from the same list) puts it back.
      A mouse acts on press, not release, so the tape comes away the instant it is touched. */
   function initSnaps() {
     var eggs = [];
     try { eggs = JSON.parse(($("#snap-eggs") || {}).textContent || "[]"); } catch (e) {}
+    /* The notes come out of a shuffled bag: every one shows once before any repeats, then the bag
+       is reshuffled (never starting with the note just shown). The bag lives in localStorage, so
+       it carries on across pages and visits; a change to the list starts a fresh bag. */
+    var bag = { order: [], at: 0 };
+    function shuffle(last) {
+      var o = eggs.map(function (_, i) { return i; });
+      for (var i = o.length - 1; i > 0; i--) { var j = (Math.random() * (i + 1)) | 0, t = o[i]; o[i] = o[j]; o[j] = t; }
+      if (o.length > 1 && o[0] === last) { var t2 = o[0]; o[0] = o[1]; o[1] = t2; }
+      bag = { order: o, at: 0, n: eggs.length };
+    }
+    try {
+      var kept = JSON.parse(localStorage.getItem("egg-bag") || "null");
+      if (kept && kept.n === eggs.length && kept.order && kept.order.length === eggs.length) bag = kept;
+    } catch (e) {}
+    function nextEgg() {
+      if (bag.at >= bag.order.length || bag.n !== eggs.length) shuffle(bag.order[bag.order.length - 1]);
+      var i = bag.order[bag.at++];
+      try { localStorage.setItem("egg-bag", JSON.stringify(bag)); } catch (e) {}
+      return i;
+    }
     $$("[data-snap]").forEach(function (fig) {
       var frame = $(".snap-frame", fig), spot = $(".snap-spot", fig), egg = $(".snap-egg", fig), back = $(".snap-back", fig), note = $(".snap-note", fig);
       var tapes = { a: $(".tape-a", fig), b: $(".tape-b", fig) }, left = ["a", "b"], swing = null, busy = false, shift = [0, 0];
@@ -1154,7 +1174,7 @@
 
       function pickEgg() {
         if (!eggs.length) return;
-        var i; do { i = (Math.random() * eggs.length) | 0; } while (eggs.length > 1 && i === lastPick);
+        var i = nextEgg();
         lastPick = i; note.innerHTML = eggs[i].text; back.textContent = eggs[i].button;
       }
       function put(th) { frame.style.transform = "translate(" + shift[0].toFixed(2) + "px," + shift[1].toFixed(2) + "px) rotate(" + th.toFixed(2) + "deg)"; }
