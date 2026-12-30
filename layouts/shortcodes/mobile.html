@@ -1,33 +1,8 @@
+{{- /* A note for phone visitors, from the old site's `mobile` shortcode. Hidden unless the
+       browser says it is a phone or tablet. */ -}}
+<p class="mobile-note" hidden>A little robot told me you're on mobile!<br>Some features may work better on a PC.</p>
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-
-        function isMobileDevice() {
-            // return true;
-            return /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-        }
-
-        if (isMobileDevice()) {
-            const mobileText = "A little robot told me you're on mobile!\n";
-            const mobileElement = document.getElementById('mobile-only');
-            mobileElement.innerText = mobileText;
-            mobileElement.style.opacity = "0.5";
-            document.getElementById('mobile-menu').style.display = 'block';
-        }
-
-    });
+  if (/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+    document.querySelectorAll('.mobile-note').forEach(function (p) { p.hidden = false; });
+  }
 </script>
-
-<p id="mobile-only"></p>
-
-<div class="menu" id="mobile-menu" style="display: none;">
-    <h3>
-        |[&nbsp;
-        <a href="" role="button">Home</a>
-        &nbsp;][&nbsp;
-        <a href="posts" role="button">Posts</a>
-        &nbsp;][&nbsp;
-        <a href="vitae" role="button">Vitae</a>
-        &nbsp;]|
-    </h3>
-  </div>
-  

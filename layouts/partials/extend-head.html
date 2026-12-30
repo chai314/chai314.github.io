@@ -1,6 +1,10 @@
 {{/* The fonts are served from static/fonts (SIL Open Font License); the @font-face rules are in custom.css. */}}
 <link rel="preload" href="{{ "fonts/bricolage-latin.woff2" | relURL }}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{{ "fonts/shantell-latin.woff2" | relURL }}" as="font" type="font/woff2" crossorigin>
+{{/* Fetch a page of this site while the pointer rests on a link to it (or a finger is down on it),
+     so the page is already here when the click lands. Only the page itself is fetched, never run:
+     a prerendered page would start its darts and count a visit before anyone arrived. */}}
+<script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
 {{- $od := slice -}}
 {{- range $k, $v := site.Params.overdrive }}{{ if $v }}{{ $od = $od | append $k }}{{ end }}{{ end }}
 <script>document.documentElement.dataset.world = "notebook"; document.documentElement.dataset.od = {{ delimit $od " " }};</script>

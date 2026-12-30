@@ -40,6 +40,8 @@ desk:
 
 {{< randomstring >}}
 
+{{< mobile >}}
+
 I studied **Mathematics and Computing** at **IIT Guwahati** and graduated in 2026. My interests sit in differential geometry, stochastic calculus and the mathematics of machine learning. I chanced across knot theory through favorable happenstance, and have been tied up in
 the red thread ever since.
 

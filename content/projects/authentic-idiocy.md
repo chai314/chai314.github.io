@@ -1,27 +1,23 @@
 ---
-title: "Authentic Idiocy v2"
-summary: "Zero-shot detection of AI-generated images from the geometry of a learned image manifold. In progress."
-date: 2026-11-01
-weight: 20
+title: "Authentic Idiocy v2: Sanity Checks for Training-Free Diffusion Detectors"
+# AIWROTE
+summary: "I started with a simple Streamlit image classifier and later built a null-operator audit of twelve AI-image detectors across Tiny-GenImage and ten modern OpenFake generators."
+weight: 10
+showDate: false
 ---
-<!-- AIWROTE -->
-<span class="tag-pill">generative models</span><span class="tag-pill">detection</span><span class="tag-pill">in progress</span>
+{{< tagreel tags="generative models, detection, null-operator audit" >}}
 
 <!-- AIWROTE -->
-A second version of my AI-generated-image detector, rebuilt around a published zero-shot method.
-<!-- TODO: cite the paper this builds on (authors, venue, year) and link it. -->
+I started this line of work in 2024 with a small Streamlit app called Authentic Idiocy that used a plain convolutional network trained on CIFAKE and a transfer-learned ResNet50 trained on AI-ArtBench to classify whether an image looked AI-generated and to guess its artistic style. When I returned to the problem later to build a second version, I decided to test the training-free diffusion detectors that claim to detect images from unseen generators by measuring geometric properties of pretrained diffusion models, autoencoders, or vision encoders. Inspired by the sanity checks that Adebayo et al. proposed for saliency maps in 2018, I replaced each detector's claimed learned network with a structure-matched null operator such as an all-zero UNet, an identity noise echo, freshly initialized random weights, a plain autoencoder with no diffusion model, or a simple Gaussian blur. I then audited twelve detectors across 3,750 format-controlled Tiny-GenImage test images saved at JPEG quality 96 and 1,985 deduplicated images from ten modern OpenFake generators released between 2024 and 2026 alongside size-matched real photographs that are at least 1,024 pixels wide.
 
 <!-- AIWROTE -->
-The idea: real and generated images sit differently relative to the image manifold a model has learned. Perturbing an image and measuring how its representation responds gives a training-free score that separates the two.
+I found that several prominent pixel-decoded diffusion detectors actually perform worse when their pretrained UNet is present than when it is replaced by a null operator. In my tests of the Brokman et al. detector from ICLR 2025 on both Stable Diffusion v1.4 and v2.0-base, swapping out the pretrained UNet (0.718 and 0.723 AUROC) for an all-zero UNet (0.762 and 0.777), an echo UNet (0.731), or randomly initialized UNets (0.774 ± 0.003 and 0.780) consistently raised the AUROC, and the original detector inverted to 0.401 AUROC on the 2024 to 2026 OpenFake test set. In the same way, when I removed the diffusion UNet entirely from zero-shot latent-diffusion DIRE and kept only the autoencoder, that stripped-down baseline beat both 1-step pixel DIRE-Step (0.795 against 0.715, winning on all seven GenImage generators) and 20-step DDIM reconstruction DIRE (0.783 against 0.721). I also tested autoencoder reconstruction detectors such as AEROBLADE (0.904 AUROC) and DID (0.913 AUROC), which score very well overall because the Stable Diffusion v1.4 autoencoder strongly fingerprints generators from the same family, yet on all four unseen-decoder GenImage generators (ADM, BigGAN, GLIDE, and VQDM) a zero-parameter Gaussian blur with \(\sigma = 1.5\) performed better than both of them.
 
 <!-- AIWROTE -->
-**What v2 adds**
+When I moved the evaluation to the 2024 to 2026 OpenFake generators, the rankings reversed sharply and detectors that compute score geometry directly in native latent space moved to the top three positions. Removing pixel decoding and estimating the score divergence with spherical antithetic sampling in a method I called ExactScore lifted score-curvature detection from 0.401 to 0.719 AUROC on OpenFake while cutting variance by a factor of 36,419 compared to one-sided differences. While supervised CLIP probing (0.978 down to 0.511 with a 90 percent false positive rate), RIGID (0.833 down to 0.536 with a 35 percent false positive rate), pixel DIRE (0.502 and 0.555), and the Brokman detector (0.401) all broke down on newer generators, LaRE²-Step (0.729), ExactScore Laplacian (0.719), and ExactScore DSM/ELBO (0.710) achieved false positive rates between 4.8 and 6.3 percent out of distribution. To address the calibration collapse I observed in the older detectors, I applied heteroscedastic nuisance residualization together with Mondrian split-conformal calibration using only unlabeled real photographs from the target domain, which brought the large-real OpenFake false positive rate down from 89.6 to 4.3 percent for the CLIP probe, from 34.7 to 5.3 percent for RIGID-Large, and from 32.4 to 5.2 percent for RIGID-Base while also raising size-matched AUROC by 0.054 to 0.098. I wrote up the full method, mathematical proofs, and results in a TMLR manuscript ([PDF](https://github.com/chai314/authentic-idiocy-v2/blob/main/paper/tmlr/main.pdf) and [proofs](https://github.com/chai314/authentic-idiocy-v2/blob/main/docs/THEORY.md)), and I committed all parquet score stores so that every table, number, and figure regenerates deterministically on a CPU with 219 verified result files and 80 passing unit tests.
 
-<!-- AIWROTE -->
-- Scores computed with several backbones: diffusion UNet and VAE, CLIP and DINOv2.
-- Head-to-head comparison against the RIGID baseline, evaluated per generator by ROC AUC with bootstrap confidence intervals.
-- Decision thresholds fixed on real images only (95% true-negative rate on COCO), so they never see the generators under test.
-- Ablations on the score's individual terms, variance against the number of perturbations, and robustness to common image corruptions.
-- A cleanly separated pipeline: GPU jobs write a score store, and all analysis and figures run on a laptop from tidy tables.
+## Repos
 
-<!-- TODO: add repository link, the v1 app link, and headline numbers once the experiments are in. -->
+{{< github repo="chai314/authentic-idiocy-v2" showThumbnail=false >}}
+
+{{< github repo="chai314/scrap-cats" showThumbnail=false >}}

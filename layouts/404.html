@@ -1,53 +1,77 @@
 {{ define "main" }}
-  {{/* The figure is a limaçon, (b + a cos t)(cos t, sin t): with a > b it has one crossing and looks
-       knotted, and as a shrinks the loop slips out (a Reidemeister I move), leaving a circle. */}}
+  {{/* A limaçon (unknot) that phases its right arc through its inner loop to become a trefoil,
+       and back. Rendered as a 3-D tube by assets/js/knotfig.js; the inline script below is only
+       the flat SVG fallback if WebGL2 is unavailable. */}}
   <section class="lost">
-    <button type="button" class="lost-fig" aria-label="A closed loop with one crossing. Press to undo it.">
-      <svg viewBox="-130 -150 270 300" aria-hidden="true">
-        <path class="lost-ink"/><path class="lost-core"/><path class="lost-gap"/><path class="lost-ink"/><path class="lost-core"/>
+    <figure class="fig-knot lost-fig">
+      <svg viewBox="-150 -150 300 300" data-knot="limacon" data-tied="fig. 404: 3₁, a trefoil knot." data-undone="fig. 404: a trefoil? not!" role="button" tabindex="0" aria-label="An unknot that ties itself into 3₁, 4₁, 5₁, and 5₂ in turn. Press to tie or untie.">
+        <path class="lost-ink"/><path class="lost-core"/>
+        <path class="lost-gap"/><path class="lost-ink"/><path class="lost-core"/>
+        <path class="lost-gap"/><path class="lost-ink"/><path class="lost-core"/>
+        <path class="lost-gap"/><path class="lost-ink"/><path class="lost-core"/>
       </svg>
-      {{/* AIWROTE */}}
-      <span class="hand lost-cap" data-tied="fig. 404: a page." data-undone="fig. 404: a page? not!">fig. 404: a page.</span>
-    </button>
+      <figcaption class="hand lost-cap">fig. 404: a trefoil? not!</figcaption>
+    </figure>
     <div class="lost-text">
-      {{/* AIWROTE */}}
+      {{/* [AIWROTE] */}}
       <h1>There is no page here.</h1>
-      {{/* AIWROTE */}}
-      <p>It looked like something, but it was the unknot all along. One Reidemeister move and there is nothing left. Try it.</p>
-      {{/* AIWROTE */}}
+      {{/* [AIWROTE] */}}
+      <p>Nothing at this address—just a loop that can't decide whether it's knotted. Click it to pass the strand through.</p>
+      {{/* [AIWROTE] */}}
       <p class="lost-links"><a class="chip" href="{{ "/" | relURL }}">Back home</a> <a class="chip" href="{{ "vitae/" | relURL }}">The vitae</a></p>
     </div>
   </section>
   <script>
-  (function () {
-    var fig = document.querySelector(".lost-fig"), P = fig.querySelectorAll("path"), cap = fig.querySelector(".lost-cap");
-    var s = 1, goal = 1, raf = 0, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    function arc(a, b, from, to) {
-      var d = "", k, N = 160;
+  document.addEventListener("DOMContentLoaded", function () {
+    var svg = document.querySelector(".lost-fig svg[data-knot='limacon']");
+    if (!svg || svg.hidden) return;   // WebGL2 3-D figure in knotfig.js took over
+    var P = svg.querySelectorAll("path"), cap = document.querySelector(".lost-cap");
+    var tiedText = svg.getAttribute("data-tied"), undoneText = svg.getAttribute("data-undone");
+    var goal = Math.random() < 0.5 ? 1 : 0, s = goal, raf = 0;
+    var still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    cap.textContent = goal ? tiedText : undoneText;
+    function pt(t, v) {
+      var c1 = 0.5 * (1 - 2 * v), c2 = 0.8 + 0.2 * v, sc = 82;
+      return [(c1 * Math.cos(t) + c2 * Math.cos(2 * t)) * sc, (0.5 * Math.sin(t) + c2 * Math.sin(2 * t)) * sc];
+    }
+    function arc(v, from, to, N) {
+      var d = "", k;
       for (k = 0; k <= N; k++) {
-        var t = from + (to - from) * k / N, r = b + a * Math.cos(t);
-        d += (k ? "L" : "M") + (r * Math.cos(t) - a * 0.5).toFixed(2) + " " + (r * Math.sin(t)).toFixed(2);
+        var p = pt(from + (to - from) * k / N, v);
+        d += (k ? "L" : "M") + p[0].toFixed(2) + " " + p[1].toFixed(2);
       }
       return d;
     }
+    function setOver(slot, v, t0) {
+      var base = 2 + slot * 3;
+      if (t0 === null) { P[base].setAttribute("d", ""); P[base + 1].setAttribute("d", ""); P[base + 2].setAttribute("d", ""); return; }
+      P[base].setAttribute("d", arc(v, t0 - 0.14, t0 + 0.14, 14));
+      P[base + 1].setAttribute("d", arc(v, t0 - 0.22, t0 + 0.22, 18));
+      P[base + 2].setAttribute("d", arc(v, t0 - 0.25, t0 + 0.25, 18));
+    }
     function draw() {
-      var a = 132 * s, b = 92 - 36 * s, all = arc(a, b, 0, 2 * Math.PI) + "Z";
+      var all = arc(s, 0, 2 * Math.PI, 180) + "Z";
       P[0].setAttribute("d", all); P[1].setAttribute("d", all);
-      var over = a > b + 0.5 ? Math.acos(-b / a) : null;       // where the strand crosses itself
-      P[2].setAttribute("d", over === null ? "" : arc(a, b, over - 0.13, over + 0.13));
-      P[3].setAttribute("d", over === null ? "" : arc(a, b, over - 0.2, over + 0.2));
-      P[4].setAttribute("d", over === null ? "" : arc(a, b, over - 0.23, over + 0.23));
+      // C1 (left crossing) is always present; C2 & C3 appear once s > 0.5
+      setOver(0, s, 4.36 + 0.1 * s);
+      if (s > 0.52) {
+        var d = Math.min(1, (s - 0.52) / 0.48);
+        setOver(1, s, 0.27 * d);
+        setOver(2, s, Math.PI - 0.78 * d);
+      } else {
+        setOver(1, s, null); setOver(2, s, null);
+      }
     }
     function step() {
-      raf = 0; s += (goal - s) * 0.13;
+      raf = 0; s += (goal - s) * 0.12;
       if (still || Math.abs(goal - s) < 0.002) s = goal;
+      cap.textContent = s >= 0.5 ? tiedText : undoneText;
       draw(); if (s !== goal) raf = requestAnimationFrame(step);
     }
-    fig.addEventListener("click", function () {
-      goal = goal ? 0 : 1; cap.textContent = cap.getAttribute(goal ? "data-tied" : "data-undone");
-      if (!raf) raf = requestAnimationFrame(step);
-    });
+    function toggle() { goal = goal ? 0 : 1; if (!raf) raf = requestAnimationFrame(step); }
+    svg.addEventListener("click", toggle);
+    svg.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(); } });
     draw();
-  })();
+  });
   </script>
 {{ end }}

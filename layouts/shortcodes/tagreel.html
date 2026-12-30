@@ -1,0 +1,85 @@
+{{- $raw := .Get "tags" | default "" -}}
+{{- $tags := split $raw "," -}}
+{{- $longest := "" -}}
+{{- $cleanTags := slice -}}
+{{- range $tags -}}
+  {{- $t := strings.TrimSpace . -}}
+  {{- if $t -}}
+    {{- $cleanTags = $cleanTags | append $t -}}
+    {{- if gt (len $t) (len $longest) }}{{ $longest = $t }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+<div class="tag-reel-wrap not-prose" data-tag-reel="{{ $cleanTags | jsonify }}">
+  <div class="tag-reel-bar">
+    <div class="tag-reel" role="region" aria-label="Project topics" title="Click to advance">
+      <span class="tag-reel-sizer" aria-hidden="true">{{ $longest }}</span>
+      <span class="tag-reel-item is-current">{{ index $cleanTags 0 }}</span>
+    </div>
+    <span class="tag-reel-fallback">{{ delimit $cleanTags " / " }}</span>
+  </div>
+</div>
+<script>
+(() => {
+  const dirs = [
+    { from: 'translateY(-105%)', out: 'translateY(105%)' },
+    { from: 'translateY(105%)',  out: 'translateY(-105%)' },
+    { from: 'translateX(-105%)', out: 'translateX(105%)' },
+    { from: 'translateX(105%)',  out: 'translateX(-105%)' },
+  ];
+  const easing = 'cubic-bezier(0.65, 0, 0.35, 1)';
+  const duration = 500;
+  const hold = 1000;
+  document.querySelectorAll('[data-tag-reel]:not([data-init])').forEach(wrap => {
+    wrap.dataset.init = '1';
+    const tags = JSON.parse(wrap.dataset.tagReel || '[]');
+    if (tags.length < 2) return;
+    const reel = wrap.querySelector('.tag-reel');
+    let idx = 0, dirIdx = 0, busy = false, timer = null;
+
+    const schedule = () => {
+      clearTimeout(timer);
+      timer = setTimeout(step, hold);
+    };
+
+    const step = () => {
+      if (busy) return;
+      busy = true;
+      const d = dirs[dirIdx % dirs.length];
+      dirIdx++;
+      idx = (idx + 1) % tags.length;
+
+      const oldEl = reel.querySelector('.is-current');
+      const newEl = document.createElement('span');
+      newEl.className = 'tag-reel-item is-incoming';
+      newEl.textContent = tags[idx];
+      reel.appendChild(newEl);
+
+      const inAnim = newEl.animate(
+        [{ transform: d.from }, { transform: 'translate(0, 0)' }],
+        { duration, easing, fill: 'forwards' }
+      );
+
+      if (oldEl) {
+        oldEl.classList.remove('is-current');
+        oldEl.classList.add('is-outgoing');
+        oldEl.animate(
+          [{ transform: 'translate(0, 0)' }, { transform: d.out }],
+          { duration, easing, fill: 'forwards' }
+        );
+      }
+
+      inAnim.onfinish = () => {
+        if (oldEl) oldEl.remove();
+        newEl.classList.remove('is-incoming');
+        newEl.classList.add('is-current');
+        newEl.style.transform = '';
+        busy = false;
+        schedule();
+      };
+    };
+
+    reel.addEventListener('click', () => { clearTimeout(timer); step(); });
+    schedule();
+  });
+})();
+</script>

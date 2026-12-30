@@ -7,6 +7,10 @@
   pageRef = "research"
   weight = 10
 [[main]]
+  name = "projects"
+  pageRef = "projects"
+  weight = 15
+[[main]]
   name = "mathy"
   pageRef = "mathy"
   weight = 20

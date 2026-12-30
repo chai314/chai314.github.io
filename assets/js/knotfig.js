@@ -212,7 +212,7 @@
     function fill(F) {
       var o = 0;
       for (i = 0; i < M; i++) {
-        var t = i / M * TAU, fr = frameAt(F.K, t, F.st), w = sideWeight(F.K, t, F.st);
+        var t = i / M * TAU, fr = F.frame(t), w = F.weight(t);
         for (j = 0; j < R; j++) {
           var nx = cosT[j] * fr.N[0] + sinT[j] * fr.B[0], ny = cosT[j] * fr.N[1] + sinT[j] * fr.B[1], nz = cosT[j] * fr.N[2] + sinT[j] * fr.B[2];
           data[o++] = fr.c[0]; data[o++] = fr.c[1]; data[o++] = fr.c[2];
@@ -235,8 +235,7 @@
         gl.uniform3fv(u.uPaper, F.pal.paper); gl.uniform3fv(u.uInk, F.pal.ink); gl.uniform3fv(u.uAccent, F.pal.accent);
         gl.uniform3fv(u.uContact, F.contact); gl.uniform1f(u.uHead, F.head); gl.uniform1f(u.uI, F.I); gl.uniform1f(u.uTime, F.time);
         // the two strands' axes where they cross, for the seam where one cuts into the other
-        var cx = F.K.crossings[F.st.c], fu = frameAt(F.K, cx.tU, F.st), fo = frameAt(F.K, cx.tO, F.st);
-        gl.uniform3fv(u.uAxU, fu.c); gl.uniform3fv(u.uDirU, fu.T); gl.uniform3fv(u.uAxO, fo.c); gl.uniform3fv(u.uDirO, fo.T);
+        gl.uniform3fv(u.uAxU, F.axU); gl.uniform3fv(u.uDirU, F.dirU); gl.uniform3fv(u.uAxO, F.axO); gl.uniform3fv(u.uDirO, F.dirO);
         gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND);
         gl.disable(gl.CULL_FACE);   // depth alone decides what shows, so no winding convention to get wrong
         // the paper sleeve, pushed back in depth (0.32 units) by more than the sleeve of a steep strand
@@ -259,9 +258,242 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* 404 page: 0_1 <-> 3_1, 4_1, 5_1, 5_2 sequence                      */
+  /* ------------------------------------------------------------------ */
+  function axisMatrix(axis, angle) {
+    if (!angle) return [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    var a = norm(axis), s = Math.sin(angle), co = Math.cos(angle), k = 1 - co;
+    return [
+      co + a[0] * a[0] * k, a[0] * a[1] * k - a[2] * s, a[0] * a[2] * k + a[1] * s,
+      a[1] * a[0] * k + a[2] * s, co + a[1] * a[1] * k, a[1] * a[2] * k - a[0] * s,
+      a[2] * a[0] * k - a[1] * s, a[2] * a[1] * k + a[0] * s, co + a[2] * a[2] * k
+    ];
+  }
+
+  function lerp3(a, b, u) {
+    return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+  }
+
+  function bspline(pts, t) {
+    var n = pts.length, u = (((t / TAU) % 1) + 1) % 1 * n;
+    var i = Math.floor(u), f = u - i, f2 = f * f, f3 = f2 * f;
+    var p0 = pts[(i - 1 + n) % n], p1 = pts[i % n], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+    var w0 = (-f3 + 3 * f2 - 3 * f + 1) / 6;
+    var w1 = (3 * f3 - 6 * f2 + 4) / 6;
+    var w2 = (-3 * f3 + 3 * f2 + 3 * f + 1) / 6;
+    var w3 = f3 / 6;
+    return [
+      w0 * p0[0] + w1 * p1[0] + w2 * p2[0] + w3 * p3[0],
+      w0 * p0[1] + w1 * p1[1] + w2 * p2[1] + w3 * p3[1],
+      w0 * p0[2] + w1 * p1[2] + w2 * p2[2] + w3 * p3[2]
+    ];
+  }
+
+  function circlePoint(t) { return [0.76 * Math.cos(t), 0.76 * Math.sin(t), 0]; }
+
+  /* k-twist knot control polygon (k=2 -> 4_1 figure-eight, k=3 -> 5_2 three-twist).
+     p=0: k-twist unknot (outer right arc outside the right loop).
+     p=1: outer right arc has phased through the right loop's nose to form the 2 clasp crossings. */
+  function makeTwistPts(k, p) {
+    var xL = k === 2 ? -0.82 : -0.90, xR = k === 2 ? 0.02 : 0.14;
+    var ampY = 0.25, ampZ = 0.46;
+    var xPoke = 0.96 * (1 - p) + 0.24 * p;
+    var xLoop = 0.56 * (1 - p) + 0.72 * p;
+    var xOff = k === 2 ? 0.10 : 0.14, sc = k === 2 ? 0.94 : 0.92;
+    var pts = [];
+    function add(x, y, z) { pts.push([(x + xOff) * sc, -y * sc, z]); }
+    add(xPoke, 0, 0);
+    add(xPoke + 0.12 * (1 - p) + 0.08 * p, -0.45, ampZ);
+    add(-0.10, -0.92, 0);
+    add(xL - 0.10, -0.78, 0);
+    for (var m = 0; m <= k; m++) {
+      var x = xL + (xR - xL) * (m / k), sgn = (m % 2 === 0) ? 1 : -1;
+      add(x, -ampY * sgn, 0);
+      if (m < k) add(xL + (xR - xL) * (m + 0.5) / k, 0, (m % 2 === 0) ? -ampZ : ampZ);
+    }
+    if (k % 2 === 0) {
+      add(xLoop * 0.65 + xR * 0.35, -0.36, -ampZ);
+      add(xLoop, 0, 0);
+      add(xLoop * 0.65 + xR * 0.35, 0.36, ampZ);
+    } else {
+      add(xLoop * 0.65 + xR * 0.35, 0.36, ampZ);
+      add(xLoop, 0, 0);
+      add(xLoop * 0.65 + xR * 0.35, -0.36, -ampZ);
+    }
+    for (var r = k; r >= 0; r--) {
+      var xr = xL + (xR - xL) * (r / k), sgnr = (r % 2 === 0) ? 1 : -1;
+      add(xr, ampY * sgnr, 0);
+      if (r > 0) add(xL + (xR - xL) * (r - 0.5) / k, 0, ((r - 1) % 2 === 0) ? ampZ : -ampZ);
+    }
+    add(xL - 0.10, 0.78, 0);
+    add(-0.10, 0.92, 0);
+    add(xPoke + 0.12 * (1 - p) + 0.08 * p, 0.45, -ampZ);
+    return pts;
+  }
+
+  var TWIST_41_0 = makeTwistPts(2, 0), TWIST_41_1 = makeTwistPts(2, 1);
+  var TWIST_52_0 = makeTwistPts(3, 0), TWIST_52_1 = makeTwistPts(3, 1);
+
+  /* Stage 1 (s in [0, 0.45]): unknot circle -> intermediate unknot (limaçon / k-twist ribbon).
+     Stage 2 (s in [0.45, 1.0]): phase-through -> target knot. */
+  var LOST_KNOTS = [
+    {
+      id: "3_1",
+      tied: "fig. 404: 3\u2081, a trefoil knot.",
+      undone: "fig. 404: a trefoil? not!",
+      passAt: 0.725,
+      tU: 0, tO: Math.PI,
+      axis: [0.14, 0.99, 0],
+      point: function (t, s) {
+        if (s <= 0.45) {
+          var u = inOut(s / 0.45);
+          // Circle (a=0, b=1.38) -> Limaçon (a=1.6, b=0.5), shifted so it stays centered
+          var a = 1.6 * u, b = 1.38 - 0.88 * u, sc = 0.55;
+          var r = b + a * Math.cos(t);
+          return [(r * Math.cos(t) - a * 0.5) * sc, r * Math.sin(t) * sc, 0.44 * u * Math.sin(3 * t)];
+        }
+        var v = inOut((s - 0.45) / 0.55);
+        var c1 = 0.5 * (1 - 2 * v), c2 = 0.8 + 0.2 * v, sc2 = 0.55;
+        return [
+          (c1 * Math.cos(t) + c2 * Math.cos(2 * t)) * sc2,
+          (0.5 * Math.sin(t) + c2 * Math.sin(2 * t)) * sc2,
+          0.44 * Math.sin(3 * t)
+        ];
+      }
+    },
+    {
+      id: "4_1",
+      tied: "fig. 404: 4\u2081, a figure-eight knot.",
+      undone: "fig. 404: a figure-eight? not!",
+      passAt: 0.76,
+      tU: 0, tO: Math.PI,
+      axis: [0.14, 0.99, 0],
+      point: function (t, s) {
+        if (s <= 0.45) return lerp3(circlePoint(t), bspline(TWIST_41_0, t), inOut(s / 0.45));
+        return lerp3(bspline(TWIST_41_0, t), bspline(TWIST_41_1, t), inOut((s - 0.45) / 0.55));
+      }
+    },
+    {
+      id: "5_1",
+      tied: "fig. 404: 5\u2081, a cinquefoil knot.",
+      undone: "fig. 404: a cinquefoil? not!",
+      dur: 2600,
+      passAt: 0.78,
+      tU: 0, tO: Math.PI,
+      axis: [0.35, 0.94, 0],
+      point: function (t, s) {
+        var r3 = (2.15 + Math.cos(3 * t)) / 3.15 * 0.84;
+        var tref = [r3 * Math.cos(2 * t), r3 * Math.sin(2 * t), 0.44 * Math.sin(3 * t)];
+        if (s <= 0.44) return lerp3(circlePoint(t), tref, inOut(s / 0.44));
+        if (s <= 0.56) return tref;
+        var r5 = (2.35 + Math.cos(5 * t)) / 3.35 * 0.84;
+        var cinq = [r5 * Math.cos(2 * t), r5 * Math.sin(2 * t), 0.44 * Math.sin(5 * t)];
+        return lerp3(tref, cinq, inOut((s - 0.56) / 0.44));
+      }
+    },
+    {
+      id: "5_2",
+      tied: "fig. 404: 5\u2082, a three-twist knot.",
+      undone: "fig. 404: a three-twist? not!",
+      passAt: 0.76,
+      tU: 0, tO: Math.PI,
+      axis: [0.14, 0.99, 0],
+      point: function (t, s) {
+        if (s <= 0.45) return lerp3(circlePoint(t), bspline(TWIST_52_0, t), inOut(s / 0.45));
+        return lerp3(bspline(TWIST_52_0, t), bspline(TWIST_52_1, t), inOut((s - 0.45) / 0.55));
+      }
+    }
+  ];
+
+  function seqFrame(spec, t, s) {
+    var h = 1e-3, c = spec.point(t, s), T = norm(sub(spec.point(t + h, s), spec.point(t - h, s)));
+    var N = norm(cross(T, [0, 0, 1])), B = cross(T, N);
+    return { c: c, T: T, N: N, B: B };
+  }
+  function seqWeight(spec, t) {
+    var u = lift(t, spec.tU), o = lift(t, spec.tO);
+    return u >= o ? u : -o;
+  }
+
+  function mountLimacon(svg) {
+    var fig = svg.closest("figure") || svg.parentNode, cap = fig.querySelector("figcaption");
+    var cv = document.createElement("canvas");
+    cv.className = "knot3d";
+    svg.parentNode.insertBefore(cv, svg);
+    var rend = makeXray(cv);
+    if (!rend) { cv.remove(); return false; }
+    var pal = palette(), idx = 0, tied = false, anim = null, raf = 0;
+    if (cap) cap.innerHTML = LOST_KNOTS[0].undone;
+
+    function frame(now) {
+      raf = 0;
+      var spec = LOST_KNOTS[idx];
+      var s = tied ? 1 : 0, tilt = 0, I = 0;
+      if (anim) {
+        var dur = spec.dur || 2100;
+        var t = clamp01((now - anim.t0) / dur);
+        s = anim.from + (anim.to - anim.from) * t;
+        // Lean the camera in during the phase-through stage (around spec.passAt)
+        var dPass = (s - spec.passAt) / 0.14;
+        var env = smooth(0, 0.15, t) * (1 - smooth(0.85, 1, t));
+        tilt = 0.54 * smooth(0.32, 0.62, s) * (1 - smooth(0.84, 1, s)) * env;
+        I = Math.exp(-dPass * dPass) * env;
+        if (!anim.said && ((anim.to === 1 && s >= spec.passAt) || (anim.to === 0 && s <= spec.passAt))) {
+          anim.said = true;
+          if (cap) cap.innerHTML = anim.to === 1 ? spec.tied : spec.undone;
+        }
+        if (t >= 1) {
+          tied = anim.to === 1;
+          anim = null;
+          s = tied ? 1 : 0; I = 0; tilt = 0;
+          if (!tied) idx = (idx + 1) % LOST_KNOTS.length;
+        }
+      }
+      var fu = seqFrame(spec, spec.tU, s), fo = seqFrame(spec, spec.tO, s);
+      var F = {
+        frame: function (u) { return seqFrame(spec, u, s); },
+        weight: function (u) { return seqWeight(spec, u); },
+        R: axisMatrix(spec.axis, tilt),
+        I: I, time: now / 1000, head: -1, pal: pal,
+        contact: [(fu.c[0] + fo.c[0]) / 2, (fu.c[1] + fo.c[1]) / 2, (fu.c[2] + fo.c[2]) / 2],
+        axU: fu.c, dirU: fu.T, axO: fo.c, dirO: fo.T
+      };
+      rend.draw(F);
+      if (anim) raf = requestAnimationFrame(frame);
+    }
+    function redraw() { if (!raf) raf = requestAnimationFrame(frame); }
+
+    function toggle() {
+      if (anim) return;
+      var spec = LOST_KNOTS[idx];
+      if (reduceMotion) {
+        tied = !tied;
+        if (cap) cap.innerHTML = tied ? spec.tied : spec.undone;
+        if (!tied) idx = (idx + 1) % LOST_KNOTS.length;
+        redraw();
+        return;
+      }
+      anim = { t0: performance.now(), from: tied ? 1 : 0, to: tied ? 0 : 1, said: false };
+      redraw();
+    }
+
+    cv.setAttribute("role", "button"); cv.setAttribute("tabindex", "0");
+    // [AIWROTE]
+    cv.setAttribute("aria-label", "An unknot that ties itself into 3₁, 4₁, 5₁, and 5₂ in turn. Press to tie or untie.");
+    cv.addEventListener("click", toggle);
+    cv.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(); } });
+    svg.hidden = true; svg.style.display = "none";
+    if ("ResizeObserver" in window) new ResizeObserver(redraw).observe(cv);
+    redraw();
+    new MutationObserver(function () { pal = palette(); redraw(); }).observe(root, { attributes: true, attributeFilter: ["class", "data-theme"] });
+    return true;
+  }
+
+  /* ------------------------------------------------------------------ */
   /* The figure                                                          */
   /* ------------------------------------------------------------------ */
   function mount(svg) {
+    if (svg.getAttribute("data-knot") === "limacon") return mountLimacon(svg);
     var fig = svg.closest("figure") || svg.parentNode, cap = fig.querySelector("figcaption");
     var own = cap ? cap.innerHTML : "", figNo = (own.match(/^\s*fig\.\s*\d+:\s*/i) || [""])[0];
     var flippedText = svg.getAttribute("data-flipped") || figNo + "a trefoil? not!";
@@ -293,10 +525,14 @@
         var f = pulseAt(now - pulse.t0);
         if (f >= 1) pulse = null; else head = (pulse.u0 + f) % 1;
       }
-      var x = K.crossings[crossing];
+      var x = K.crossings[crossing], st = state(k, k);
+      var fu = frameAt(K, x.tU, st), fo = frameAt(K, x.tO, st);
       var F = {
-        K: K, st: state(k, k), R: tiltMatrix(K, crossing, tilt), I: I, kk: kk, time: now / 1000, head: head, pal: pal,
-        contact: [x.x, x.y, (x.zU + x.zO) / 2]
+        frame: function (u) { return frameAt(K, u, st); },
+        weight: function (u) { return sideWeight(K, u, st); },
+        R: tiltMatrix(K, crossing, tilt), I: I, kk: kk, time: now / 1000, head: head, pal: pal,
+        contact: [x.x, x.y, (x.zU + x.zO) / 2],
+        axU: fu.c, dirU: fu.T, axO: fo.c, dirO: fo.T
       };
       rend.draw(F);
       if (anim || pulse) raf = requestAnimationFrame(frame);

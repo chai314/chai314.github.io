@@ -517,44 +517,94 @@
     var inside = 0, total = 0, last = 0, raf = 0, pal = palette(), on = true;
     var darts = [];    // settled: {x, y in 0..1, hit}
     var live = [];     // still landing: {x, y, hit, t0}
-    var MAX = 2600, LAND = 900;
+    var MAX = 2600, TRIM = 120, LAND = 900;
+    // The settled darts (and the ellipse) are drawn once into a layer of their own, and each frame
+    // only copies that layer and draws the few darts still landing: thousands of dots are not
+    // redrawn sixty times a second. It looks exactly the same.
+    var layer = document.createElement("canvas"), lctx = layer.getContext("2d"), stale = true;
+    var hand = false, probe = null;   // hand: the reader has switched the darts on or off themselves
     try {
       var saved = JSON.parse(localStorage.getItem("pi") || "null"); if (saved) { inside = saved[0]; total = saved[1]; }
-      on = localStorage.getItem("pi-off") !== "1";
+      var pref = localStorage.getItem("pi-off");
+      hand = localStorage.getItem("pi-hand") === "1";
+      on = pref !== "1";
+      // First visit, no choice made yet: a device that says it is short of power starts with the darts off.
+      var conn = navigator.connection || {};
+      if (pref === null && !hand && (conn.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 2) ||
+          (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2))) on = false;
       if (OD.pages) JSON.parse(sessionStorage.getItem("pi-darts") || "[]").forEach(function (d) { darts.push({ x: d[0], y: d[1], hit: !!d[2] }); });
+      // Otherwise the darts watch their own frame rate until this device has passed once (see watch).
+      if (on && !hand && localStorage.getItem("pi-ok") !== "1" && !reduceMotion) probe = { gaps: [], cost: 0, n: 0, prev: 0 };
     } catch (e) {}
 
     function size() {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       W = window.innerWidth; H = window.innerHeight;
-      canvas.width = W * dpr; canvas.height = H * dpr;
-      paint(performance.now());
+      canvas.width = layer.width = W * dpr; canvas.height = layer.height = H * dpr;
+      stale = true; paint(performance.now());
     }
-    function dot(d, r, a) {
-      ctx.beginPath(); ctx.arc(d.x * W, d.y * H, r, 0, 6.2832);
-      ctx.fillStyle = "rgba(" + (d.hit ? pal.accent : pal.ink) + "," + a + ")"; ctx.fill();
+    function dot(c, d, r, a) {
+      c.beginPath(); c.arc(d.x * W, d.y * H, r, 0, 6.2832);
+      c.fillStyle = "rgba(" + (d.hit ? pal.accent : pal.ink) + "," + a + ")"; c.fill();
+    }
+    function redrawLayer() {
+      stale = false;
+      lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      lctx.clearRect(0, 0, W, H);
+      // the target: an ellipse touching all four edges of the page
+      lctx.beginPath(); lctx.ellipse(W / 2, H / 2, W / 2 - 1, H / 2 - 1, 0, 0, 6.2832);
+      lctx.lineWidth = 1.25; lctx.setLineDash([2, 7]);
+      lctx.strokeStyle = "rgba(" + pal.accent + ",0.38)"; lctx.stroke(); lctx.setLineDash([]);
+      for (var i = 0; i < darts.length; i++) dot(lctx, darts[i], 1.7, darts[i].hit ? 0.36 : 0.26);
+    }
+    // a dart that has landed joins the layer; past MAX the oldest few go, all at once
+    function settle(d) {
+      darts.push(d);
+      if (darts.length > MAX) { darts.splice(0, TRIM); stale = true; }
+      else if (!stale) dot(lctx, d, 1.7, d.hit ? 0.36 : 0.26);
     }
     function paint(now) {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, W, H);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (!on || W < 4 || H < 4) return;                // switched off, or a hidden window
-      // the target: an ellipse touching all four edges of the page
-      ctx.beginPath(); ctx.ellipse(W / 2, H / 2, W / 2 - 1, H / 2 - 1, 0, 0, 6.2832);
-      ctx.lineWidth = 1.25; ctx.setLineDash([2, 7]);
-      ctx.strokeStyle = "rgba(" + pal.accent + ",0.38)"; ctx.stroke(); ctx.setLineDash([]);
-      var i;
-      for (i = 0; i < darts.length; i++) dot(darts[i], 1.7, darts[i].hit ? 0.36 : 0.26);
-      for (i = live.length - 1; i >= 0; i--) {
+      if (stale) redrawLayer();
+      ctx.drawImage(layer, 0, 0);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      for (var i = live.length - 1; i >= 0; i--) {
         var d = live[i], t = Math.max(0, Math.min(1, (now - d.t0) / LAND)), e = 1 - Math.pow(1 - t, 4);
+        if (t >= 1) { live.splice(i, 1); settle(d); dot(ctx, d, 1.7, d.hit ? 0.36 : 0.26); continue; }
         // a ring that swells and thins as the dart lands, then leaves its dot behind
         ctx.beginPath(); ctx.arc(d.x * W, d.y * H, 3 + 26 * e, 0, 6.2832);
         ctx.lineWidth = 1.5 * (1 - e) + 0.3;
         ctx.strokeStyle = "rgba(" + (d.hit ? pal.accent : pal.ink) + "," + 0.42 * (1 - e) + ")"; ctx.stroke();
-        dot(d, 1.7 + 2.2 * (1 - e), 0.36 + 0.4 * (1 - e));
-        if (t >= 1) { live.splice(i, 1); darts.push(d); if (darts.length > MAX) darts.shift(); }
+        dot(ctx, d, 1.7 + 2.2 * (1 - e), 0.36 + 0.4 * (1 - e));
       }
     }
-    function frame(now) { raf = 0; paint(now); if (live.length) raf = requestAnimationFrame(frame); }
+    /* A device that cannot keep up. While darts are landing, note the gap between frames (only
+       with the page in front and focused, and not in the first seconds while the page loads).
+       If more than a third of 120 frames come late (under ~40 a second), or drawing them costs
+       more than 6 ms a frame, the darts fade out and stay off on this device until switched on
+       by hand. A device that passes is not watched again. */
+    function watch(now, cost) {
+      var p = probe;
+      if (document.hidden || !document.hasFocus() || now < 3000) { p.prev = 0; return; }
+      if (p.prev && now - p.prev < 250) { p.gaps.push(now - p.prev); p.cost += cost; p.n++; }
+      p.prev = now;
+      if (p.gaps.length < 120) return;
+      probe = null;
+      var late = p.gaps.filter(function (g) { return g > 25; }).length / p.gaps.length;
+      if (late <= 0.34 && p.cost / p.n <= 6) { try { localStorage.setItem("pi-ok", "1"); } catch (e) {} return; }
+      canvas.style.transition = "opacity 0.6s ease";
+      canvas.style.opacity = "0";
+      setTimeout(function () { setOn(false); canvas.style.opacity = ""; setTimeout(function () { canvas.style.transition = ""; }, 50); }, 650);
+    }
+    function frame(now) {
+      raf = 0;
+      var t = probe ? performance.now() : 0;
+      paint(now);
+      if (probe) watch(now, performance.now() - t);
+      if (live.length) raf = requestAnimationFrame(frame); else if (probe) probe.prev = 0;
+    }
     function show() {
       if (!on) { rel.textContent = "="; out.textContent = "3"; return; }
       rel.textContent = "≈"; out.textContent = total ? (4 * inside / total).toFixed(4) : "?";
@@ -565,7 +615,7 @@
       var d = { x: Math.random(), y: Math.random(), t0: performance.now() };
       d.hit = (d.x - 0.5) * (d.x - 0.5) + (d.y - 0.5) * (d.y - 0.5) <= 0.25;
       total++; if (d.hit) inside++;
-      if (reduceMotion) { darts.push(d); if (darts.length > MAX) darts.shift(); paint(d.t0); }
+      if (reduceMotion) { settle(d); paint(d.t0); }
       else { live.push(d); if (!raf) raf = requestAnimationFrame(frame); }
       show();
     }
@@ -583,7 +633,8 @@
       on = v;
       button.setAttribute("aria-pressed", String(on));
       box.classList.toggle("is-off", !on); box.classList.toggle("is-shut", !on);
-      if (!on) { darts = []; live = []; paint(performance.now()); show(); save(); return; }
+      if (byHand) { hand = true; probe = null; try { localStorage.setItem("pi-hand", "1"); } catch (e) {} }
+      if (!on) { darts = []; live = []; stale = true; paint(performance.now()); show(); save(); return; }
       if (!byHand) { show(); paint(performance.now()); return; }   // page load: keep the saved tally
       inside = 0; total = 0;                           // switched back on by hand: a clean slate, not the old tally
       show(); save();
@@ -606,7 +657,7 @@
     var rt = 0;
     window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(size, 150); });
     window.addEventListener("pagehide", save);
-    new MutationObserver(function () { pal = palette(); paint(performance.now()); }).observe(root, { attributes: true, attributeFilter: ["class"] });
+    new MutationObserver(function () { pal = palette(); stale = true; paint(performance.now()); }).observe(root, { attributes: true, attributeFilter: ["class"] });
   }
 
   /* ------------------------------------------------------------------ */
@@ -661,7 +712,12 @@
       links.forEach(function (a, i) { if (i === idx) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
       if (idx >= 0 && rail.scrollWidth > rail.clientWidth) rail.scrollTo({ left: links[idx].offsetLeft - 24, behavior: reduceMotion ? "auto" : "smooth" });
     }
-    window.addEventListener("scroll", markRail, { passive: true });   // ten headings: cheap enough to run on every scroll
+    // at most once a frame, inside the frame: read on every scroll event, the headings' positions
+    // forced the whole long page to be laid out again whenever something else had just changed it
+    var railQueued = 0;
+    window.addEventListener("scroll", function () {
+      if (!railQueued) railQueued = requestAnimationFrame(function () { railQueued = 0; markRail(); });
+    }, { passive: true });
     markRail();
 
     var lastPick = null;
@@ -932,6 +988,7 @@
   function initSketch() {
     $$("svg[data-knot]").forEach(function (svg) {
       if (window.KnotFig && window.KnotFig.mount(svg)) return;   // the 3-D figure (assets/js/knotfig.js); below is the flat fallback
+      if (svg.getAttribute("data-knot") === "limacon") return;   // 404.html draws its own flat fallback
       var fig = svg.closest("figure") || svg, cap = $("figcaption", fig);
       var own = cap ? cap.innerHTML : "", figNo = (own.match(/^\s*fig\.\s*\d+:\s*/i) || [""])[0];
       var flipped = svg.getAttribute("data-flipped") || figNo + "a trefoil? not!";
